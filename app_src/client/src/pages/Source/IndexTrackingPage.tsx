@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { ExternalLink } from 'lucide-react';
-import { PageHeader } from '@client/src/components/layout/PageHeader';
-import { SectionCard } from '@client/src/components/layout/SectionCard';
+import { ListPageTemplate } from '@client/src/components/layout/templates';
+import type { AsyncStatus } from '@client/src/components/layout/templates';
 import { StatCard } from '@client/src/components/layout/StatCard';
 import { DataTable } from '@client/src/components/layout/DataTable';
 import type { DataTableColumn } from '@client/src/components/layout/DataTable';
@@ -129,36 +129,35 @@ const IndexTrackingPage: React.FC = () => {
     []
   );
 
-  return (
-    <div className="min-h-screen bg-[#F7F9FC]">
-      <div className="mx-auto w-full max-w-[1440px] px-7 pb-8 pt-1">
-        <PageHeader
-          title="收录跟踪"
-          subtitle="媒体投放后的收录状态跟踪，已收录 = 搜索引擎可检索到原文"
-          actions={
-            <Select
-              value={selectedBrandId || 'all'}
-              onValueChange={(v) => {
-                setSelectedBrandId(v === 'all' ? '' : v);
-                setPage(1);
-              }}
-            >
-              <SelectTrigger className="w-[200px]">
-                <SelectValue placeholder="全部品牌" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">全部品牌</SelectItem>
-                {brands.map((b) => (
-                  <SelectItem key={b.id} value={b.id}>
-                    {b.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          }
-        />
+  const pageStatus: AsyncStatus = isLoading ? 'loading' : rows.length === 0 ? 'empty' : 'ready';
 
-        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+  return (
+    <ListPageTemplate
+      title="收录跟踪"
+      subtitle="媒体投放后的收录状态跟踪，已收录 = 搜索引擎可检索到原文"
+      actions={
+        <Select
+          value={selectedBrandId || 'all'}
+          onValueChange={(v) => {
+            setSelectedBrandId(v === 'all' ? '' : v);
+            setPage(1);
+          }}
+        >
+          <SelectTrigger className="w-[200px]">
+            <SelectValue placeholder="全部品牌" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">全部品牌</SelectItem>
+            {brands.map((b) => (
+              <SelectItem key={b.id} value={b.id}>
+                {b.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      }
+      stats={
+        <>
           <StatCard label="累计投放" value={stats?.total ?? 0} unit="条" trend="全部媒体订单" />
           <StatCard
             label="已收录"
@@ -169,58 +168,48 @@ const IndexTrackingPage: React.FC = () => {
           />
           <StatCard label="待收录" value={stats?.pending ?? 0} unit="条" trend="等待搜索引擎抓取" />
           <StatCard label="本月新增" value={stats?.thisMonth ?? 0} unit="条" trend="按发布时间统计" />
-        </div>
-
-        <div className="mt-4">
-          <SectionCard
-            title="收录明细"
-            count={total}
-            subtitle={isLoading ? '加载中…' : undefined}
-            actions={
-              <div className="inline-flex items-center gap-1 rounded-[8px] border border-[#E6EAF2] bg-white p-1">
-                {STATUS_FILTERS.map((f) => (
-                  <button
-                    key={f.value}
-                    onClick={() => {
-                      setStatus(f.value);
-                      setPage(1);
-                    }}
-                    className={`h-7 rounded-[6px] px-2.5 text-[12px] transition ${
-                      status === f.value
-                        ? 'bg-[#EAF2FF] font-medium text-[#1E5FD6]'
-                        : 'text-[#5B6B85] hover:bg-[#F8FAFC]'
-                    }`}
-                  >
-                    {f.label}
-                  </button>
-                ))}
-              </div>
-            }
-          >
-            <DataTable
-              columns={columns}
-              data={rows}
-              rowKey="id"
-              emptyText={isLoading ? '加载中…' : '暂无收录记录'}
-              pagination={{
-                total,
-                page,
-                pageSize: size,
-                onPageChange: setPage,
-                onPageSizeChange: (s) => {
-                  setSize(s);
-                  setPage(1);
-                },
+        </>
+      }
+      toolbar={
+        <div className="inline-flex items-center gap-1 rounded-[8px] border border-[color:var(--border)] bg-white p-1">
+          {STATUS_FILTERS.map((f) => (
+            <button
+              key={f.value}
+              onClick={() => {
+                setStatus(f.value);
+                setPage(1);
               }}
-            />
-          </SectionCard>
+              className={`h-7 rounded-[6px] px-2.5 text-[12px] transition ${
+                status === f.value
+                  ? 'bg-[var(--primary-light)] font-medium text-[var(--color-primary-deep)]'
+                  : 'text-[var(--text-secondary)] hover:bg-[var(--secondary)]'
+              }`}
+            >
+              {f.label}
+            </button>
+          ))}
         </div>
-
-        <div className="mt-3 text-right text-[11px] text-[#94A3B8]">
-          数据来源：geo_placement_records · 收录状态由媒体回传
-        </div>
-      </div>
-    </div>
+      }
+      status={pageStatus}
+      emptyText="暂无收录记录"
+      hint="数据来源：geo_placement_records · 收录状态由媒体回传"
+    >
+      <DataTable
+        columns={columns}
+        data={rows}
+        rowKey="id"
+        pagination={{
+          total,
+          page,
+          pageSize: size,
+          onPageChange: setPage,
+          onPageSizeChange: (s) => {
+            setSize(s);
+            setPage(1);
+          },
+        }}
+      />
+    </ListPageTemplate>
   );
 };
 
