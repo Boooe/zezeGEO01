@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
 import { eq, and, isNull, desc, count, sql, asc, ilike, inArray } from 'drizzle-orm';
+import { decryptSecret } from '../../common/utils/secret-box';
 
 import {
   geoAiDetectTasks,
@@ -121,7 +122,7 @@ export class DetectService {
 
     return {
       baseUrl: row.baseUrl ?? '',
-      apiKey: row.apiKey,
+      apiKey: decryptSecret(row.apiKey) ?? '',
       model: row.model ?? '',
       vendor: row.vendor,
     };

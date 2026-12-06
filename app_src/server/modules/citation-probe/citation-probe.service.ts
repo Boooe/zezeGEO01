@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
 import { eq, and, desc, count, sql } from 'drizzle-orm';
+import { decryptSecret } from '../../common/utils/secret-box';
 
 import {
   geoCitationProbeTasks,
@@ -463,7 +464,7 @@ export class CitationProbeService {
       question: questionText,
       platform,
       vendor,
-      apiKey: keyRow.apiKey,
+      apiKey: decryptSecret(keyRow.apiKey) ?? '',
       baseUrl,
       model,
       chatUrl,

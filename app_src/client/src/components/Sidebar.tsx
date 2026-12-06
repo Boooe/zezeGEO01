@@ -1,17 +1,6 @@
 import React, { useMemo, useEffect, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import {
-  LayoutDashboard,
-  Users,
-  Search,
-  Sparkles,
-  Send,
-  Wallet,
-  ShoppingCart,
-  Repeat,
-  LogOut,
-  Settings,
-} from 'lucide-react';
+import { LogOut } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@client/src/hooks/useAuth';
 import { useRechargeStats } from '@client/src/api/media-wallet';
@@ -20,61 +9,15 @@ import { prefetchRoute, canPrefetchRoute } from '@client/src/lib/prefetch';
 import { useQueryClient } from '@tanstack/react-query';
 import BrandLogo from './BrandLogo';
 import { UniversalLink } from '@lark-apaas/client-toolkit/components/UniversalLink';
+import {
+  navGroupsV2,
+  CLIENT_VISIBLE_LABELS,
+  type NavGroup,
+  type NavItem,
+} from '@/config/nav-v2';
 
-interface NavItem {
-  to: string;
-  label: string;
-  icon: React.ComponentType<{ className?: string }>;
-  end?: boolean;
-  roles?: string[];
-  matchPrefixes?: string[];
-  badge?: number;
-  activeSearch?: string;
-}
-
-interface NavGroup {
-  label: string;
-  items: NavItem[];
-}
-
-export const allNavGroups: NavGroup[] = [
-  {
-    label: '概览',
-    items: [
-      { to: '/workbench', label: '工作台', icon: LayoutDashboard, end: false },
-      { to: '/clients?tab=leads', label: '客户', icon: Users, matchPrefixes: ['/leads', '/customers', '/contracts', '/reports', '/commitment/management'] },
-    ],
-  },
-  {
-    label: 'GEO 闭环',
-    items: [
-      { to: '/geo-loop', label: 'GEO 闭环', icon: Repeat, matchPrefixes: ['/geo-loop', '/diagnosis'] },
-      { to: '/keywords?tab=pool', label: '关键词', icon: Search, matchPrefixes: ['/keywords'] },
-    ],
-  },
-  {
-    label: '内容与分发',
-    items: [
-      { to: '/creation?tab=write', label: '创作', icon: Sparkles, matchPrefixes: ['/creation'] },
-      { to: '/publish?tab=records', label: '发布', icon: Send, matchPrefixes: ['/publish/records', '/publish/queue', '/publish/auto', '/publish/ledger', '/publish/submission-channels', '/publish/submission-queue', '/publish/sites', '/publish/accounts', '/publish/channels', '/publish/client'] },
-      { to: '/media-market?tab=market', label: '媒体商城', icon: ShoppingCart, matchPrefixes: ['/media-market'] },
-    ],
-  },
-  {
-    label: '账号',
-    items: [
-      { to: '/accounts?tab=accounts', label: '站点与账号', icon: Settings, matchPrefixes: ['/accounts', '/sites', '/website', '/settings/knowledge'] },
-    ],
-  },
-  {
-    label: '系统',
-    items: [
-      { to: '/billing?tab=billing', label: '系统', icon: Wallet, roles: ['admin', 'operator', 'client'], matchPrefixes: ['/creation/my-plan', '/settings/credits', '/settings/ai-keys', '/admin/plans', '/admin/credit', '/billing'] },
-    ],
-  },
-];
-
-const CLIENT_VISIBLE_LABELS = ['工作台', '客户', 'GEO 闭环', '关键词', '创作', '发布', '媒体商城', '站点与账号', '系统'];
+/** B 路线（目标态）菜单，Header 与 Sidebar 共用同一份数据 */
+export const allNavGroups: NavGroup[] = navGroupsV2;
 
 export function isPathActive(item: NavItem, path: string, search = ''): boolean {
   if (item.activeSearch && !search.includes(item.activeSearch)) return false;
@@ -96,15 +39,12 @@ export function filterNavGroupsByRole(role: string | undefined): NavGroup[] {
   return allNavGroups
     .map((group: NavGroup): NavGroup => ({
       ...group,
-      items: group.items.filter((item: NavItem) => !item.roles || (role && item.roles.includes(role))),
+      items: group.items
+        // 未迁移完成的页面不渲染，避免点进空白页
+        .filter((item: NavItem) => item.ready)
+        .filter((item: NavItem) => !item.roles || (role && item.roles.includes(role)))
+        .filter((item: NavItem) => role !== 'client' || CLIENT_VISIBLE_LABELS.includes(item.label)),
     }))
-    .map((group: NavGroup): NavGroup => {
-      if (role !== 'client') return group;
-      return {
-        ...group,
-        items: group.items.filter((item: NavItem) => CLIENT_VISIBLE_LABELS.includes(item.label)),
-      };
-    })
     .filter((group: NavGroup) => group.items.length > 0);
 }
 
@@ -158,7 +98,7 @@ const Sidebar = ({ onNavigate, collapsed = false, onItemClick }: SidebarProps) =
       timers.push(t);
     });
     return () => {
-      timers.forEach((t: number) => clearTimeout(t));
+      timers.forEach((t: number) => window.clearTimeout(t));
     };
   }, [userRole, queryClient]);
 
@@ -173,8 +113,8 @@ const Sidebar = ({ onNavigate, collapsed = false, onItemClick }: SidebarProps) =
     return navGroups.map((group: NavGroup) => ({
       ...group,
       items: group.items.map((item: NavItem) => {
-        if (item.to === '/media-market?tab=market') {
-          return { ...item, badge: rechargeStats.pendingCount };
+        if (item.to === '/source/mall') {
+          return { ...item, badge: rechargeStats.pendingCount } as NavItem & { badge?: number };
         }
         return item;
       }),
@@ -215,7 +155,7 @@ const Sidebar = ({ onNavigate, collapsed = false, onItemClick }: SidebarProps) =
       <nav className="flex-1 min-h-0 overflow-y-auto">
         {collapsed ? (
           <div className="flex flex-col items-center gap-1 py-4">
-            {navGroupsWithBadges.flatMap((group: NavGroup) => group.items).map((item: NavItem) => {
+            {navGroupsWithBadges.flatMap((group: NavGroup) => group.items).map((item) => {
               const Icon = item.icon;
               const isActive = activeItem?.to === item.to;
               return (
@@ -250,7 +190,7 @@ const Sidebar = ({ onNavigate, collapsed = false, onItemClick }: SidebarProps) =
         ) : (
           <div>
             {navGroupsWithBadges.map((group: NavGroup, groupIndex: number) => (
-              <div key={group.label}>
+              <div key={group.key}>
                 <div
                   className="text-[11px] font-medium uppercase tracking-[0.05em]"
                   style={{
@@ -264,9 +204,10 @@ const Sidebar = ({ onNavigate, collapsed = false, onItemClick }: SidebarProps) =
                   {group.label}
                 </div>
                 <div className="flex flex-col gap-0.5 px-1.5">
-                  {group.items.map((item: NavItem) => {
+                  {group.items.map((item) => {
                     const Icon = item.icon;
                     const isActive = activeItem?.to === item.to;
+                    const badge = (item as NavItem & { badge?: number }).badge;
                     return (
                       <UniversalLink
                         key={item.to}
@@ -297,12 +238,12 @@ const Sidebar = ({ onNavigate, collapsed = false, onItemClick }: SidebarProps) =
                         )}
                         <Icon className="size-[18px] shrink-0" />
                         <span className="flex-1 truncate">{item.label}</span>
-                        {item.badge && item.badge > 0 ? (
+                        {badge && badge > 0 ? (
                           <span
                             className="flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-semibold text-white"
                             style={{ backgroundColor: '#FF5C5C' }}
                           >
-                            {item.badge > 99 ? '99+' : item.badge}
+                            {badge > 99 ? '99+' : badge}
                           </span>
                         ) : null}
                       </UniversalLink>

@@ -66,6 +66,17 @@ import SiteAccountsPage from './pages/SiteAccounts/SiteAccountsPage';
 import BillingPage from './pages/Billing/BillingPage';
 import MediaMarketHub from './pages/MediaMarket/MediaMarketHub';
 import GeoLoopPage from './pages/GeoLoop/GeoLoopPage';
+import TabDefault from './components/layout/TabDefault';
+import CockpitPage from './pages/Analysis/CockpitPage';
+import RealTimeScreen from './pages/Analysis/RealTimeScreen';
+import AiChannelsPage from './pages/Settings/AiChannelsPage';
+import BrandLibraryPage from './pages/Source/BrandLibraryPage';
+import IndexTrackingPage from './pages/Source/IndexTrackingPage';
+import CompetitorConfigPage from './pages/Compete/CompetitorConfigPage';
+import AlertSettingsPage from './pages/Settings/AlertSettingsPage';
+import ScreenThemePage from './pages/Settings/ScreenThemePage';
+import MembersPage from './pages/System/MembersPage';
+import OperationLogsPage from './pages/System/OperationLogsPage';
 
 const Redirect = ({ to }: { to: string }) => <Navigate to={to} replace />;
 
@@ -99,8 +110,174 @@ const RoutesComponent = () => {
           }
         >
           {/* ===== 新架构：9 个 Hub 页面 ===== */}
-          <Route index element={<Redirect to="/workbench" />} />
+          <Route index element={<Redirect to="/workspace" />} />
           <Route path="workbench" element={<WorkbenchPage />} />
+
+          {/* ===== B 路线（目标态）新路由：复用现有页面，不改页面内部 ===== */}
+          <Route path="workspace" element={<WorkbenchPage />} />
+
+          <Route
+            path="keyword/list"
+            element={
+              <TabDefault tab="pool">
+                <KeywordsHubPage />
+              </TabDefault>
+            }
+          />
+          <Route
+            path="keyword/exposure"
+            element={
+              <TabDefault tab="report">
+                <KeywordsHubPage />
+              </TabDefault>
+            }
+          />
+          <Route
+            path="keyword/rank"
+            element={
+              <TabDefault tab="monitor">
+                <KeywordsHubPage />
+              </TabDefault>
+            }
+          />
+          <Route path="keyword/task" element={<KeywordTasksPage />} />
+
+          <Route path="analysis/cockpit" element={<AdminRoute><CockpitPage /></AdminRoute>} />
+          <Route path="analysis/screen" element={<RealTimeScreen />} />
+          <Route
+            path="analysis/diagnosis"
+            element={
+              <TabDefault tab="diagnosis">
+                <GeoLoopPage />
+              </TabDefault>
+            }
+          />
+          <Route
+            path="analysis/report"
+            element={
+              <TabDefault tab="reports">
+                <ClientsPage />
+              </TabDefault>
+            }
+          />
+
+          <Route path="source/brand" element={<BrandLibraryPage />} />
+          <Route
+            path="source/material"
+            element={
+              <TabDefault tab="assets">
+                <CreationHubPage />
+              </TabDefault>
+            }
+          />
+          <Route path="source/mall" element={<MediaMarketHub />} />
+          <Route
+            path="source/publish"
+            element={
+              <TabDefault tab="records">
+                <PublishHubPage />
+              </TabDefault>
+            }
+          />
+          <Route path="source/track" element={<IndexTrackingPage />} />
+
+          <Route
+            path="compete/config"
+            element={
+              <AdminRoute>
+                <CompetitorConfigPage />
+              </AdminRoute>
+            }
+          />
+          <Route
+            path="compete/board"
+            element={
+              <TabDefault tab="competitors">
+                <GeoLoopPage />
+              </TabDefault>
+            }
+          />
+          <Route
+            path="compete/gap"
+            element={
+              <TabDefault tab="gap">
+                <GeoLoopPage />
+              </TabDefault>
+            }
+          />
+
+          <Route
+            path="client/project"
+            element={
+              <AdminRoute>
+                <TabDefault tab="customers">
+                  <ClientsPage />
+                </TabDefault>
+              </AdminRoute>
+            }
+          />
+          <Route
+            path="client/account"
+            element={
+              <AdminRoute>
+                <MembersPage />
+              </AdminRoute>
+            }
+          />
+          <Route
+            path="client/quota"
+            element={
+              <AdminRoute>
+                <TabDefault tab="plans">
+                  <BillingPage />
+                </TabDefault>
+              </AdminRoute>
+            }
+          />
+          <Route
+            path="client/log"
+            element={
+              <AdminRoute>
+                <OperationLogsPage />
+              </AdminRoute>
+            }
+          />
+
+          <Route
+            path="setting/platform"
+            element={
+              <AdminRoute>
+                <TabDefault tab="billing">
+                  <BillingPage />
+                </TabDefault>
+              </AdminRoute>
+            }
+          />
+          <Route
+            path="setting/model-channel"
+            element={
+              <AdminRoute>
+                <AiChannelsPage />
+              </AdminRoute>
+            }
+          />
+          <Route
+            path="setting/alert"
+            element={
+              <AdminRoute>
+                <AlertSettingsPage />
+              </AdminRoute>
+            }
+          />
+          <Route
+            path="setting/screen"
+            element={
+              <AdminRoute>
+                <ScreenThemePage />
+              </AdminRoute>
+            }
+          />
+          <Route path="setting/profile" element={<AccountProfilePage />} />
           <Route path="clients" element={<ClientsPage />} />
           <Route path="geo-loop" element={<GeoLoopPage />} />
           <Route path="diagnosis/new/create" element={<DiagnosisCreatePage />} />
@@ -119,7 +296,7 @@ const RoutesComponent = () => {
           <Route path="account" element={<AccountProfilePage />} />
 
           {/* ===== 旧路径：前端重定向到新架构 ===== */}
-          <Route path="/" element={<Redirect to="/workbench" />} />
+          <Route path="/" element={<Redirect to="/workspace" />} />
           <Route path="leads" element={<Redirect to="/clients?tab=leads" />} />
           <Route path="customers" element={<Redirect to="/clients?tab=customers" />} />
           <Route path="contracts" element={<Redirect to="/clients?tab=contracts" />} />

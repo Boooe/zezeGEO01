@@ -21,6 +21,12 @@ import {
   geoCreditTransactions,
 } from '@server/database/schema';
 import {
+  encryptSecret,
+  decryptSecret,
+  maskStoredSecret,
+  isEncryptedSecret,
+} from '../../common/utils/secret-box';
+import {
   AI_VENDORS,
   AI_VENDOR_LABELS,
   AI_VENDOR_DEFAULT_BASE_URL,
@@ -48,6 +54,11 @@ function maskApiKey(key: string | null): string | null {
   if (!key) return null;
   if (key.length <= 7) return '****';
   return key.slice(0, 3) + '****' + key.slice(-4);
+}
+
+/** 数据库里的值可能是密文（v1:...）也可能是历史明文，统一先解密再掩码。 */
+function maskApiKeyStored(stored: string | null): string | null {
+  return maskStoredSecret(stored, maskApiKey);
 }
 
 function isAiVendor(v: string): v is AiVendor {
@@ -134,6 +145,38 @@ export class AiKeysService {
     private readonly httpService: HttpService,
   ) {}
 
+  /**
+   * 历史数据是明文，不强制停机迁移：只要管理端读到，就顺手把那一行换成密文。
+   * 幂等、失败不影响读取，异常只记日志。
+   */
+  private async upgradeLegacyKey(
+    table: 'ai_keys' | 'ai_key_brands',
+    id: number,
+    stored: string | null,
+  ): Promise<void> {
+    if (!stored || isEncryptedSecret(stored)) return;
+    const cipher = encryptSecret(stored);
+    if (!cipher) return;
+    try {
+      if (table === 'ai_keys') {
+        await this.db
+          .update(geoAiKeys)
+          .set({ apiKey: cipher })
+          .where(eq(geoAiKeys.id, id));
+      } else {
+        await this.db
+          .update(geoAiKeyBrands)
+          .set({ apiKey: cipher })
+          .where(eq(geoAiKeyBrands.id, id));
+      }
+      this.logger.log(`AI Key #${id}（${table}）已由明文升级为密文`);
+    } catch (err: unknown) {
+      this.logger.warn(
+        `AI Key #${id} 密文升级失败：${err instanceof Error ? err.message : String(err)}`,
+      );
+    }
+  }
+
   // ============================================================
   //  列表 + 默认计算 + 余额
   // ============================================================
@@ -152,6 +195,14 @@ export class AiKeysService {
         .select()
         .from(geoAiKeyBrands)
         .where(eq(geoAiKeyBrands.brandId, brandId));
+    }
+
+    // 顺手把历史明文升级为密文（不阻塞返回）
+    for (const row of platformRows) {
+      void this.upgradeLegacyKey('ai_keys', row.id, row.apiKey);
+    }
+    for (const row of brandRows) {
+      void this.upgradeLegacyKey('ai_key_brands', row.id, row.apiKey);
     }
 
     // 余额：传了 brandId 读指定品牌；client 读自己的 brand；admin/operator 默认读第一个品牌
@@ -224,7 +275,7 @@ export class AiKeysService {
           vendor,
           model: sourceRow.model ?? null,
           baseUrl: sourceRow.baseUrl ?? null,
-          apiKey: maskApiKey(sourceRow.apiKey ?? null),
+          apiKey: maskApiKeyStored(sourceRow.apiKey ?? null),
           isDefault: hasBrandConfig
             ? Boolean(brandRow?.isDefault)
             : Boolean(platformRow?.isDefault),
@@ -278,7 +329,7 @@ export class AiKeysService {
         vendor: row.vendor,
         model: row.model ?? null,
         baseUrl: row.baseUrl ?? null,
-        apiKey: maskApiKey(row.apiKey ?? null),
+        apiKey: maskApiKeyStored(row.apiKey ?? null),
         isDefault: Boolean(row.isDefault),
         status,
         ownerType: 'platform',
@@ -328,6 +379,11 @@ export class AiKeysService {
       // 前端 combobox 提供预设选项，用户也可输入任意模型
     }
 
+    // 平台官方渠道仅超级管理员可写，operator 只读
+    if (!brandId && user.role !== 'admin') {
+      throw new ForbiddenException('仅超级管理员可修改平台官方渠道 Key');
+    }
+
     if (brandId) {
       // 品牌级 upsert
       const existing = await this.db
@@ -339,7 +395,7 @@ export class AiKeysService {
       const patch: Partial<typeof geoAiKeyBrands.$inferInsert> = {};
       if (dto.model !== undefined) patch.model = dto.model;
       if (dto.baseUrl !== undefined) patch.baseUrl = dto.baseUrl;
-      if (dto.apiKey !== undefined) patch.apiKey = dto.apiKey;
+      if (dto.apiKey !== undefined) patch.apiKey = encryptSecret(dto.apiKey);
       patch.updatedAt = new Date();
 
       let resultRow: typeof geoAiKeyBrands.$inferSelect;
@@ -361,7 +417,7 @@ export class AiKeysService {
           vendor,
           model: dto.model ?? null,
           baseUrl: dto.baseUrl ?? AI_VENDOR_DEFAULT_BASE_URL[vendor],
-          apiKey: dto.apiKey ?? null,
+          apiKey: encryptSecret(dto.apiKey ?? null),
           isDefault: false,
           status: 'unconfigured',
         };
@@ -392,7 +448,7 @@ export class AiKeysService {
         vendor: resultRow.vendor as AiVendor,
         model: resultRow.model ?? null,
         baseUrl: resultRow.baseUrl ?? null,
-        apiKey: maskApiKey(resultRow.apiKey ?? null),
+        apiKey: maskApiKeyStored(resultRow.apiKey ?? null),
         isDefault: Boolean(resultRow.isDefault),
         status: (resultRow.status ?? 'unconfigured') as AiKeyStatus,
         ownerType: 'brand',
@@ -414,7 +470,7 @@ export class AiKeysService {
     const patch: Partial<typeof geoAiKeys.$inferInsert> = {};
     if (dto.model !== undefined) patch.model = dto.model;
     if (dto.baseUrl !== undefined) patch.baseUrl = dto.baseUrl;
-    if (dto.apiKey !== undefined) patch.apiKey = dto.apiKey;
+    if (dto.apiKey !== undefined) patch.apiKey = encryptSecret(dto.apiKey);
     patch.updatedAt = new Date();
 
     let resultRow: typeof geoAiKeys.$inferSelect;
@@ -437,7 +493,7 @@ export class AiKeysService {
         vendor,
         model: dto.model ?? null,
         baseUrl: dto.baseUrl ?? AI_VENDOR_DEFAULT_BASE_URL[vendor],
-        apiKey: dto.apiKey ?? null,
+        apiKey: encryptSecret(dto.apiKey ?? null),
         isDefault: false,
         status: 'unconfigured',
       };
@@ -468,7 +524,7 @@ export class AiKeysService {
       vendor: resultRow.vendor as AiVendor,
       model: resultRow.model ?? null,
       baseUrl: resultRow.baseUrl ?? null,
-      apiKey: maskApiKey(resultRow.apiKey ?? null),
+      apiKey: maskApiKeyStored(resultRow.apiKey ?? null),
       isDefault: Boolean(resultRow.isDefault),
       status: (resultRow.status ?? 'unconfigured') as AiKeyStatus,
       ownerType: 'platform',
@@ -487,6 +543,11 @@ export class AiKeysService {
   async deleteKey(user: GeoUserCtx, vendor: string, brandId?: string | null): Promise<void> {
     if (!isAiVendor(vendor)) {
       throw new BadRequestException('不支持的 AI 厂商');
+    }
+
+    // 平台官方渠道仅超级管理员可删，operator 只读
+    if (!brandId && user.role !== 'admin') {
+      throw new ForbiddenException('仅超级管理员可删除平台官方渠道 Key');
     }
 
     if (brandId) {
@@ -584,7 +645,13 @@ export class AiKeysService {
         .where(and(eq(geoAiKeyBrands.brandId, brandId), eq(geoAiKeyBrands.vendor, vendor)))
         .limit(1);
       if (brandRow[0] && brandRow[0].apiKey) {
-        sourceRow = { ...brandRow[0], table: 'brand' };
+        sourceRow = {
+          id: brandRow[0].id,
+          apiKey: decryptSecret(brandRow[0].apiKey),
+          baseUrl: brandRow[0].baseUrl,
+          model: brandRow[0].model,
+          table: 'brand',
+        };
       }
     }
 
@@ -601,7 +668,13 @@ export class AiKeysService {
         )
         .limit(1);
       if (platformRow[0] && platformRow[0].apiKey) {
-        sourceRow = { ...platformRow[0], table: 'platform' };
+        sourceRow = {
+          id: platformRow[0].id,
+          apiKey: decryptSecret(platformRow[0].apiKey),
+          baseUrl: platformRow[0].baseUrl,
+          model: platformRow[0].model,
+          table: 'platform',
+        };
       }
     }
 
@@ -738,6 +811,11 @@ export class AiKeysService {
       throw new BadRequestException('不支持的 AI 厂商');
     }
 
+    // 平台官方渠道默认项仅超级管理员可改，operator 只读
+    if (!brandId && user.role !== 'admin') {
+      throw new ForbiddenException('仅超级管理员可修改平台官方渠道的默认模型');
+    }
+
     if (brandId) {
       // 品牌级设默认
       const target = await this.db
@@ -815,14 +893,17 @@ export class AiKeysService {
         .limit(1);
 
       if (brandRow[0] && brandRow[0].apiKey) {
-        const vendor = brandRow[0].vendor;
-        const v = isAiVendor(vendor) ? vendor : null;
-        return {
-          baseUrl: brandRow[0].baseUrl ?? (v ? AI_VENDOR_DEFAULT_BASE_URL[v] : ''),
-          apiKey: brandRow[0].apiKey,
-          model: brandRow[0].model ?? (v ? AI_VENDOR_MODELS[v][0] : ''),
-          vendor,
-        };
+        const plainKey = decryptSecret(brandRow[0].apiKey);
+        if (plainKey) {
+          const vendor = brandRow[0].vendor;
+          const v = isAiVendor(vendor) ? vendor : null;
+          return {
+            baseUrl: brandRow[0].baseUrl ?? (v ? AI_VENDOR_DEFAULT_BASE_URL[v] : ''),
+            apiKey: plainKey,
+            model: brandRow[0].model ?? (v ? AI_VENDOR_MODELS[v][0] : ''),
+            vendor,
+          };
+        }
       }
     }
 
@@ -840,14 +921,17 @@ export class AiKeysService {
       .limit(1);
 
     if (platformRow[0] && platformRow[0].apiKey) {
-      const vendor = platformRow[0].vendor;
-      const v = isAiVendor(vendor) ? vendor : null;
-      return {
-        baseUrl: platformRow[0].baseUrl ?? (v ? AI_VENDOR_DEFAULT_BASE_URL[v] : ''),
-        apiKey: platformRow[0].apiKey,
-        model: platformRow[0].model ?? (v ? AI_VENDOR_MODELS[v][0] : ''),
-        vendor,
-      };
+      const plainKey = decryptSecret(platformRow[0].apiKey);
+      if (plainKey) {
+        const vendor = platformRow[0].vendor;
+        const v = isAiVendor(vendor) ? vendor : null;
+        return {
+          baseUrl: platformRow[0].baseUrl ?? (v ? AI_VENDOR_DEFAULT_BASE_URL[v] : ''),
+          apiKey: plainKey,
+          model: platformRow[0].model ?? (v ? AI_VENDOR_MODELS[v][0] : ''),
+          vendor,
+        };
+      }
     }
 
     return null;

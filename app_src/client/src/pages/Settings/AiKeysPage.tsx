@@ -54,6 +54,7 @@ import {
 import { Label } from '@client/src/components/ui/label';
 import { PageHeader } from '@client/src/components/layout/PageHeader';
 import { useBrandSelector } from '@client/src/hooks/useBrandSelector';
+import { useAuth } from '@client/src/hooks/useAuth';
 
 import {
   listKeys,
@@ -1046,15 +1047,35 @@ function CreditCard({ balance, brandId, balanceBrandName }: CreditCardProps) {
 
 /* ---------------- 主页面 ---------------- */
 
-const AiKeysPage: React.FC = () => {
+export interface AiKeysPageProps {
+  /** 初始配置范围：platform = 平台官方渠道，brand = 客户自有 Key */
+  initialScope?: ConfigScope;
+  /** 外层已有页头时隐藏内部标题 */
+  hideHeader?: boolean;
+  /** 外层已用 Tab 切换通道时隐藏内部范围切换器 */
+  hideScopeSwitcher?: boolean;
+  /** 由外层固定品牌（自有 Key 通道），传入后优先于内部品牌选择 */
+  forcedBrandId?: string | null;
+}
+
+const AiKeysPage: React.FC<AiKeysPageProps> = ({
+  initialScope = 'platform',
+  hideHeader = false,
+  hideScopeSwitcher = false,
+  forcedBrandId = null,
+}) => {
   const queryClient = useQueryClient();
+  const { user } = useAuth();
   const [testingVendor, setTestingVendor] = useState<string | null>(null);
   const [savingVendor, setSavingVendor] = useState<string | null>(null);
   const [deletingVendor, setDeletingVendor] = useState<string | null>(null);
   const [testingDefault, setTestingDefault] = useState(false);
 
   // 配置范围
-  const [configScope, setConfigScope] = useState<ConfigScope>('platform');
+  const [configScope, setConfigScope] = useState<ConfigScope>(initialScope);
+
+  // 平台官方渠道仅超级管理员可改，其余角色只读
+  const readOnlyPlatform = configScope === 'platform' && user?.role !== 'admin';
 
   // 品牌选择器
   const {
@@ -1064,8 +1085,9 @@ const AiKeysPage: React.FC = () => {
     isLoading: isBrandLoading,
   } = useBrandSelector();
 
-  // 有效 brandId：品牌视图下用 selectedBrandId，平台视图下不传
-  const effectiveBrandId = configScope === 'brand' ? selectedBrandId : undefined;
+  // 有效 brandId：品牌视图下优先用外层指定品牌，其次用内部选中品牌；平台视图不传
+  const effectiveBrandId =
+    configScope === 'brand' ? (forcedBrandId ?? selectedBrandId) : undefined;
 
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ['ai-keys', configScope, effectiveBrandId],
@@ -1087,6 +1109,10 @@ const AiKeysPage: React.FC = () => {
     vendor: AiVendor,
     body: { model: string; baseUrl: string; apiKey: string },
   ) => {
+    if (readOnlyPlatform) {
+      toast.error('仅超级管理员可修改平台官方渠道');
+      return;
+    }
     setSavingVendor(vendor);
     try {
       await upsertKey(vendor, body, effectiveBrandId);
@@ -1100,6 +1126,10 @@ const AiKeysPage: React.FC = () => {
   };
 
   const handleDelete = async (vendor: AiVendor) => {
+    if (readOnlyPlatform) {
+      toast.error('仅超级管理员可删除平台官方渠道');
+      return;
+    }
     setDeletingVendor(vendor);
     try {
       await deleteKey(vendor, effectiveBrandId);
@@ -1158,6 +1188,10 @@ const AiKeysPage: React.FC = () => {
   };
 
   const handleSetDefault = async (vendor: string) => {
+    if (readOnlyPlatform) {
+      toast.error('仅超级管理员可修改平台默认模型');
+      return;
+    }
     try {
       await setDefault({ vendor: vendor as AiVendor }, effectiveBrandId);
       toast.success('已设为默认');
@@ -1177,20 +1211,30 @@ const AiKeysPage: React.FC = () => {
   return (
     <div className="space-y-5">
       {/* 页面标题 */}
-      <PageHeader
-        title="AI 模型接入"
-        subtitle="配置各 AI 厂商的 API Key，设置默认模型用于内容生成"
-      />
+      {!hideHeader && (
+        <PageHeader
+          title="AI 模型接入"
+          subtitle="配置各 AI 厂商的 API Key，设置默认模型用于内容生成"
+        />
+      )}
 
       {/* 配置范围切换 */}
-      <ScopeSwitcher
-        scope={configScope}
-        onScopeChange={setConfigScope}
-        brandOptions={brands}
-        selectedBrandId={selectedBrandId}
-        onBrandChange={setSelectedBrandId}
-        isBrandLoading={isBrandLoading}
-      />
+      {!hideScopeSwitcher && (
+        <ScopeSwitcher
+          scope={configScope}
+          onScopeChange={setConfigScope}
+          brandOptions={brands}
+          selectedBrandId={selectedBrandId}
+          onBrandChange={setSelectedBrandId}
+          isBrandLoading={isBrandLoading}
+        />
+      )}
+
+      {readOnlyPlatform && (
+        <div className="rounded-[8px] border border-[#FDE68A] bg-[#FFFBEB] px-3 py-2 text-[12px] text-[#B54708]">
+          平台官方渠道由超级管理员统一维护，你可以查看与测试连接，但不能新增、修改或删除。
+        </div>
+      )}
 
       {/* 第 1 段：当前生效模型 */}
       {isLoading ? (
