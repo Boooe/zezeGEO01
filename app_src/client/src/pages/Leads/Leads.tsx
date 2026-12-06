@@ -81,8 +81,8 @@ import LeadFormDialog from './components/LeadFormDialog';
 import FollowupDialog from './components/FollowupDialog';
 import ConvertDialog from './components/ConvertDialog';
 
-const PRIMARY = '#2563EB';
-const DANGER = '#DC2626';
+const PRIMARY = 'var(--primary)';
+const DANGER = 'var(--danger)';
 
 const DEFAULT_PAGE_SIZE = 10;
 

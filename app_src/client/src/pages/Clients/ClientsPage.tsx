@@ -12,7 +12,7 @@ import LeadsPage from '@client/src/pages/Leads/Leads';
 import CustomersPage from '@client/src/pages/Customers/Customers';
 import ContractsPage from '@client/src/pages/Contracts/Contracts';
 import ReportsPage from '@client/src/pages/Reports/Reports';
-import { PageHeader } from '@client/src/components/layout/PageHeader';
+import { PageShell } from '@client/src/components/layout/PageShell';
 
 const TABS = [
   { value: 'leads', label: '线索' },
@@ -43,68 +43,60 @@ const ClientsPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#F7F9FC]">
-      <div className="max-w-full px-6 pt-5 pb-8">
-        <PageHeader
-          title="客户"
-          subtitle="线索、客户、合同、月报全生命周期管理"
-          actions={
-            <Button
-              size="sm"
-              className="bg-[#2E7DFF] text-white hover:bg-[#1E5FD6]"
-              onClick={() => handleTabChange('leads')}
-            >
-              <Plus className="h-4 w-4" />
-              新增线索
-            </Button>
-          }
-        />
-
-        <Tabs value={activeTab} onValueChange={handleTabChange}>
-          <div className="border-b" style={{ borderColor: '#E6EAF2' }}>
-            <TabsList className="h-10 w-full flex-nowrap justify-start gap-6 bg-transparent p-0">
-              {TABS.map((tab) => (
-                <TabsTrigger
-                  key={tab.value}
-                  value={tab.value}
-                  className="relative h-10 flex-shrink-0 rounded-none border-b-2 border-transparent bg-transparent px-1 text-[13px] font-medium text-[#64748B] transition-colors data-[state=active]:border-b-2 data-[state=active]:border-[#2563EB] data-[state=active]:bg-transparent data-[state=active]:text-[#2563EB] data-[state=active]:shadow-none data-[state=active]:font-semibold"
-                >
-                  {tab.label}
-                </TabsTrigger>
-              ))}
-            </TabsList>
-          </div>
-
-          <div className="pt-6">
-            <TabsContent value="leads">
-              <div className="hub-content-inner">
-                <LeadsPage />
-              </div>
-            </TabsContent>
-            <TabsContent value="customers">
-              <div className="hub-content-inner">
-                <CustomersPage />
-              </div>
-            </TabsContent>
-            <TabsContent value="contracts">
-              <div className="hub-content-inner">
-                <ContractsPage />
-              </div>
-            </TabsContent>
-            <TabsContent value="reports">
-              <div className="hub-content-inner">
-                <ReportsPage />
-              </div>
-            </TabsContent>
-          </div>
-        </Tabs>
-
-        {/* 数据来源脚注 */}
-        <div className="text-[11px] text-[#94A3B8] text-right mt-4">
-          数据截至 {new Date().toLocaleString('zh-CN')} · 来源：geo_leads / geo_contracts
+    <PageShell
+      title="客户"
+      subtitle="线索、客户、合同、月报全生命周期管理"
+      actions={
+        <Button size="sm" onClick={() => handleTabChange('leads')}>
+          <Plus className="h-4 w-4" />
+          新增线索
+        </Button>
+      }
+      maxWidth={null}
+    >
+      <Tabs value={activeTab} onValueChange={handleTabChange}>
+        <div className="border-b border-[color:var(--border)]">
+          <TabsList className="h-10 w-full flex-nowrap justify-start gap-6 bg-transparent p-0">
+            {TABS.map((tab) => (
+              <TabsTrigger
+                key={tab.value}
+                value={tab.value}
+                className="relative h-10 flex-shrink-0 rounded-none border-b-2 border-transparent bg-transparent px-1 text-[13px] font-medium text-[var(--text-secondary)] transition-colors data-[state=active]:border-b-2 data-[state=active]:border-[var(--primary)] data-[state=active]:bg-transparent data-[state=active]:font-semibold data-[state=active]:text-[var(--primary)] data-[state=active]:shadow-none"
+              >
+                {tab.label}
+              </TabsTrigger>
+            ))}
+          </TabsList>
         </div>
+
+        <div className="pt-6">
+          <TabsContent value="leads">
+            <div className="hub-content-inner">
+              <LeadsPage />
+            </div>
+          </TabsContent>
+          <TabsContent value="customers">
+            <div className="hub-content-inner">
+              <CustomersPage />
+            </div>
+          </TabsContent>
+          <TabsContent value="contracts">
+            <div className="hub-content-inner">
+              <ContractsPage />
+            </div>
+          </TabsContent>
+          <TabsContent value="reports">
+            <div className="hub-content-inner">
+              <ReportsPage />
+            </div>
+          </TabsContent>
+        </div>
+      </Tabs>
+
+      <div className="text-right text-[11px] text-[var(--text-weak)]">
+        数据截至 {new Date().toLocaleString('zh-CN')} · 来源：geo_leads / geo_contracts
       </div>
-    </div>
+    </PageShell>
   );
 };
 

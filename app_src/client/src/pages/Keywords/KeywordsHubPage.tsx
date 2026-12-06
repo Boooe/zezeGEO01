@@ -14,7 +14,7 @@ import KeywordInspirationPage from '@client/src/pages/Keywords/KeywordInspiratio
 import LongtailComboPage from '@client/src/pages/Keywords/LongtailComboPage';
 import KeywordTasksPage from '@client/src/pages/Keywords/KeywordTasksPage';
 import KeywordReports from '@client/src/pages/Keywords/components/KeywordReports';
-import { PageHeader } from '@client/src/components/layout/PageHeader';
+import { PageShell } from '@client/src/components/layout/PageShell';
 
 const TABS = [
   { value: 'pool', label: '词池' },
@@ -43,66 +43,60 @@ const KeywordsHubPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#F7F9FC]">
-      <div className="w-full max-w-full px-6 pt-5 pb-8">
-        <PageHeader
-          title="关键词管理"
-          subtitle="词库管理、关键词监测、排名报表"
-          actions={
-            <Button
-              className="h-9 bg-[#2E7DFF] text-white hover:bg-[#1E5FD6]"
-              onClick={() => handleTabChange('pool')}
-            >
-              <Plus className="mr-2 h-4 w-4" />
-              添加关键词
-            </Button>
-          }
-        />
-
-        <Tabs value={activeTab} onValueChange={handleTabChange}>
-          <div className="overflow-x-auto border-b" style={{ borderColor: '#E5E9F2' }}>
-            <TabsList className="h-10 w-full flex-nowrap justify-start gap-6 bg-transparent p-0">
-              {TABS.map((tab) => (
-                <TabsTrigger
-                  key={tab.value}
-                  value={tab.value}
-                  className="relative h-10 flex-shrink-0 rounded-none border-b-2 border-transparent bg-transparent px-1 text-sm font-medium text-slate-500 transition-colors data-[state=active]:border-b-2 data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:text-primary data-[state=active]:shadow-none"
-                >
-                  {tab.label}
-                </TabsTrigger>
-              ))}
-            </TabsList>
-          </div>
-
-          <div className="mt-6">
-            <TabsContent value="pool">
-              <div className="hub-content-inner">
-                <KeywordPoolPage />
-              </div>
-            </TabsContent>
-            <TabsContent value="library">
-              <div className="hub-content-inner">
-                <KeywordsPage />
-              </div>
-            </TabsContent>
-            <TabsContent value="monitor">
-              <div className="hub-content-inner">
-                <KeywordTasksPage />
-              </div>
-            </TabsContent>
-            <TabsContent value="report">
-              <div className="hub-content-inner">
-                <KeywordReports />
-              </div>
-            </TabsContent>
-          </div>
-        </Tabs>
-
-        <div className="mt-8 text-right text-[11px] text-[#94A3B8]">
-          数据截至 {new Date().toLocaleString('zh-CN')} · 来源：geo_keywords / geo_keyword_results
+    <PageShell
+      title="关键词管理"
+      subtitle="词库管理、关键词监测、排名报表"
+      actions={
+        <Button size="sm" onClick={() => handleTabChange('pool')}>
+          <Plus className="mr-2 h-4 w-4" />
+          添加关键词
+        </Button>
+      }
+      maxWidth={null}
+    >
+      <Tabs value={activeTab} onValueChange={handleTabChange}>
+        <div className="overflow-x-auto border-b border-[color:var(--border)]">
+          <TabsList className="h-10 w-full flex-nowrap justify-start gap-6 bg-transparent p-0">
+            {TABS.map((tab) => (
+              <TabsTrigger
+                key={tab.value}
+                value={tab.value}
+                className="relative h-10 flex-shrink-0 rounded-none border-b-2 border-transparent bg-transparent px-1 text-[13px] font-medium text-[var(--text-secondary)] transition-colors data-[state=active]:border-b-2 data-[state=active]:border-[var(--primary)] data-[state=active]:bg-transparent data-[state=active]:font-semibold data-[state=active]:text-[var(--primary)] data-[state=active]:shadow-none"
+              >
+                {tab.label}
+              </TabsTrigger>
+            ))}
+          </TabsList>
         </div>
+
+        <div className="pt-6">
+          <TabsContent value="pool">
+            <div className="hub-content-inner">
+              <KeywordPoolPage />
+            </div>
+          </TabsContent>
+          <TabsContent value="library">
+            <div className="hub-content-inner">
+              <KeywordsPage />
+            </div>
+          </TabsContent>
+          <TabsContent value="monitor">
+            <div className="hub-content-inner">
+              <KeywordTasksPage />
+            </div>
+          </TabsContent>
+          <TabsContent value="report">
+            <div className="hub-content-inner">
+              <KeywordReports />
+            </div>
+          </TabsContent>
+        </div>
+      </Tabs>
+
+      <div className="text-right text-[11px] text-[var(--text-weak)]">
+        数据截至 {new Date().toLocaleString('zh-CN')} · 来源：geo_keywords / geo_keyword_results
       </div>
-    </div>
+    </PageShell>
   );
 };
 

@@ -9,7 +9,6 @@ import {
   TableRow,
 } from '@client/src/components/ui/table';
 import { Badge } from '@client/src/components/ui/badge';
-import { Skeleton } from '@client/src/components/ui/skeleton';
 import { Input } from '@client/src/components/ui/input';
 import {
   Select,
@@ -19,6 +18,8 @@ import {
   SelectValue,
 } from '@client/src/components/ui/select';
 import { Button } from '@client/src/components/ui/button';
+import { ListPageTemplate } from '@client/src/components/layout/templates';
+import type { AsyncStatus } from '@client/src/components/layout/templates';
 import { Search, ChevronLeft, ChevronRight } from 'lucide-react';
 import type { OperationLog } from '@shared/api.interface';
 
@@ -100,7 +101,7 @@ const OperationLogsPage: React.FC = () => {
     return params;
   }, [keyword, role, action, startDate, endDate, page]);
 
-  const { data, isLoading, isError } = useAuditLogList(queryParams);
+  const { data, isLoading, isError, refetch } = useAuditLogList(queryParams);
 
   const totalPages = useMemo(() => {
     if (!data) return 1;
@@ -127,24 +128,25 @@ const OperationLogsPage: React.FC = () => {
     return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
   };
 
-  return (
-    <div className="min-h-screen bg-[#F7F9FC] p-6">
-      {/* 标题区 */}
-      <div className="mb-4">
-        <h1 className="text-[20px] font-semibold text-[#0f172a]">操作日志</h1>
-        <p className="mt-1 text-[13px] text-[#64748b]">
-          记录系统内所有关键操作行为，便于追溯与审计
-        </p>
-      </div>
+  const logs: OperationLog[] = data?.items ?? [];
+  const pageStatus: AsyncStatus = isLoading
+    ? 'loading'
+    : isError
+      ? 'error'
+      : logs.length === 0
+        ? 'empty'
+        : 'ready';
 
-      {/* 筛选条卡片 */}
-      <div className="mb-4 rounded-[12px] border border-[#E5E9F2] bg-white p-4">
-        <div className="flex flex-wrap items-end gap-3">
-          {/* 关键字搜索 */}
+  return (
+    <ListPageTemplate
+      title="操作日志"
+      subtitle="记录系统内所有关键操作行为，便于追溯与审计"
+      toolbar={
+        <>
           <div className="flex flex-col gap-1.5">
-            <label className="text-[12px] text-[#64748b]">关键字</label>
+            <label className="text-[12px] text-[var(--text-secondary)]">关键字</label>
             <div className="relative w-[220px]">
-              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#94a3b8]" />
+              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-weak)]" />
               <Input
                 placeholder="操作人 / 对象 / 详情"
                 value={keyword}
@@ -157,9 +159,8 @@ const OperationLogsPage: React.FC = () => {
             </div>
           </div>
 
-          {/* 角色筛选 */}
           <div className="flex flex-col gap-1.5">
-            <label className="text-[12px] text-[#64748b]">角色</label>
+            <label className="text-[12px] text-[var(--text-secondary)]">角色</label>
             <Select value={role} onValueChange={setRole}>
               <SelectTrigger className="w-[140px]">
                 <SelectValue placeholder="全部" />
@@ -173,9 +174,8 @@ const OperationLogsPage: React.FC = () => {
             </Select>
           </div>
 
-          {/* 操作类型 */}
           <div className="flex flex-col gap-1.5">
-            <label className="text-[12px] text-[#64748b]">操作类型</label>
+            <label className="text-[12px] text-[var(--text-secondary)]">操作类型</label>
             <Select value={action} onValueChange={setAction}>
               <SelectTrigger className="w-[180px]">
                 <SelectValue placeholder="全部" />
@@ -191,9 +191,8 @@ const OperationLogsPage: React.FC = () => {
             </Select>
           </div>
 
-          {/* 开始日期 */}
           <div className="flex flex-col gap-1.5">
-            <label className="text-[12px] text-[#64748b]">开始日期</label>
+            <label className="text-[12px] text-[var(--text-secondary)]">开始日期</label>
             <Input
               type="date"
               value={startDate}
@@ -202,9 +201,8 @@ const OperationLogsPage: React.FC = () => {
             />
           </div>
 
-          {/* 结束日期 */}
           <div className="flex flex-col gap-1.5">
-            <label className="text-[12px] text-[#64748b]">结束日期</label>
+            <label className="text-[12px] text-[var(--text-secondary)]">结束日期</label>
             <Input
               type="date"
               value={endDate}
@@ -218,129 +216,14 @@ const OperationLogsPage: React.FC = () => {
               重置
             </Button>
             <Button onClick={handleSearch}>查询</Button>
-            <span className="ml-2 text-[12px] text-[#94a3b8]">
-              仅保留最近 7 天日志
-            </span>
           </div>
-        </div>
-      </div>
-
-      {/* 表格卡片 */}
-      <div className="rounded-[12px] border border-[#E5E9F2] bg-white">
-        <Table>
-          <TableHeader className="bg-[#F7F9FC]">
-            <TableRow className="h-11">
-              <TableHead className="w-[170px]">时间</TableHead>
-              <TableHead className="w-[120px]">操作人</TableHead>
-              <TableHead className="w-[100px]">角色</TableHead>
-              <TableHead className="w-[140px]">操作</TableHead>
-              <TableHead className="w-[180px]">操作对象</TableHead>
-              <TableHead>详情</TableHead>
-              <TableHead className="w-[130px] text-right tabular-nums">
-                IP
-              </TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {isLoading &&
-              Array.from({ length: 5 }).map((_, i) => (
-                <TableRow key={`skeleton-${i}`} className="h-11">
-                  <TableCell>
-                    <Skeleton className="h-4 w-[140px]" />
-                  </TableCell>
-                  <TableCell>
-                    <Skeleton className="h-4 w-[80px]" />
-                  </TableCell>
-                  <TableCell>
-                    <Skeleton className="h-5 w-[60px] rounded-[6px]" />
-                  </TableCell>
-                  <TableCell>
-                    <Skeleton className="h-5 w-[80px] rounded-[6px]" />
-                  </TableCell>
-                  <TableCell>
-                    <Skeleton className="h-4 w-[120px]" />
-                  </TableCell>
-                  <TableCell>
-                    <Skeleton className="h-4 w-full" />
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <Skeleton className="ml-auto h-4 w-[100px]" />
-                  </TableCell>
-                </TableRow>
-              ))}
-
-            {!isLoading && isError && (
-              <TableRow>
-                <TableCell
-                  colSpan={7}
-                  className="py-12 text-center text-[13px] text-[#64748b]"
-                >
-                  加载失败，请稍后重试
-                </TableCell>
-              </TableRow>
-            )}
-
-            {!isLoading && !isError && data?.items.length === 0 && (
-              <TableRow>
-                <TableCell
-                  colSpan={7}
-                  className="py-12 text-center text-[13px] text-[#94a3b8]"
-                >
-                  暂无操作日志
-                </TableCell>
-              </TableRow>
-            )}
-
-            {!isLoading &&
-              !isError &&
-              data?.items &&
-              data.items.length > 0 &&
-              data.items.map((log: OperationLog) => (
-                <TableRow key={log.id} className="h-11">
-                  <TableCell className="text-[13px] text-[#0f172a] tabular-nums">
-                    {formatTime(log.createdAt)}
-                  </TableCell>
-                  <TableCell className="text-[13px] text-[#0f172a]">
-                    {log.actor || '-'}
-                  </TableCell>
-                  <TableCell className="text-[13px] text-[#64748b]">
-                    {log.role
-                      ? ROLE_LABELS[log.role] ?? log.role
-                      : '-'}
-                  </TableCell>
-                  <TableCell>
-                    <Badge className={getActionBadgeClass(log.action)}>
-                      {log.action}
-                    </Badge>
-                  </TableCell>
-                  <TableCell className="text-[13px] text-[#0f172a]">
-                    {log.target || '-'}
-                  </TableCell>
-                  <TableCell className="text-[13px] text-[#64748b]">
-                    <div
-                      className="line-clamp-2 text-[13px] leading-relaxed"
-                      title={log.detail ?? ''}
-                    >
-                      {log.detail || '-'}
-                    </div>
-                  </TableCell>
-                  <TableCell className="text-right text-[13px] text-[#64748b] tabular-nums">
-                    {log.ip || '-'}
-                  </TableCell>
-                </TableRow>
-              ))}
-          </TableBody>
-        </Table>
-
-        {/* 底部分页 */}
-        {!isLoading && data && data.total > 0 && (
-          <div className="flex items-center justify-between border-t border-[#EEF2F7] px-4 py-3">
-            <div className="text-[12px] text-[#64748b]">
-              共{' '}
-              <span className="font-medium text-[#334155] tabular-nums">
-                {data.total}
-              </span>{' '}
-              条
+        </>
+      }
+      footer={
+        data && data.total > 0 ? (
+          <div className="flex w-full items-center justify-between">
+            <div className="text-[12px] text-[var(--text-secondary)]">
+              共 <span className="font-medium tabular-nums">{data.total}</span> 条
             </div>
             <div className="flex items-center gap-1">
               <Button
@@ -353,7 +236,7 @@ const OperationLogsPage: React.FC = () => {
               >
                 <ChevronLeft className="h-4 w-4" />
               </Button>
-              <span className="px-2 text-[12px] text-[#334155] tabular-nums">
+              <span className="px-2 text-[12px] tabular-nums">
                 {page} / {totalPages}
               </span>
               <Button
@@ -368,9 +251,58 @@ const OperationLogsPage: React.FC = () => {
               </Button>
             </div>
           </div>
-        )}
-      </div>
-    </div>
+        ) : null
+      }
+      status={pageStatus}
+      errorText="加载失败，请稍后重试"
+      onRetry={() => void refetch()}
+      emptyText="暂无操作日志"
+      hint="仅保留最近 7 天日志"
+      bodyClassName=""
+    >
+      <Table>
+        <TableHeader className="bg-[var(--bg-subtle)]">
+          <TableRow className="h-11">
+            <TableHead className="w-[170px]">时间</TableHead>
+            <TableHead className="w-[120px]">操作人</TableHead>
+            <TableHead className="w-[100px]">角色</TableHead>
+            <TableHead className="w-[140px]">操作</TableHead>
+            <TableHead className="w-[180px]">操作对象</TableHead>
+            <TableHead>详情</TableHead>
+            <TableHead className="w-[130px] text-right tabular-nums">IP</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {logs.map((log: OperationLog) => (
+            <TableRow key={log.id} className="h-12">
+              <TableCell className="text-[13px] tabular-nums text-[var(--text-primary)]">
+                {formatTime(log.createdAt)}
+              </TableCell>
+              <TableCell className="text-[13px] text-[var(--text-primary)]">
+                {log.actor || '-'}
+              </TableCell>
+              <TableCell className="text-[13px] text-[var(--text-secondary)]">
+                {log.role ? ROLE_LABELS[log.role] ?? log.role : '-'}
+              </TableCell>
+              <TableCell>
+                <Badge className={getActionBadgeClass(log.action)}>{log.action}</Badge>
+              </TableCell>
+              <TableCell className="text-[13px] text-[var(--text-primary)]">
+                {log.target || '-'}
+              </TableCell>
+              <TableCell className="text-[13px] text-[var(--text-secondary)]">
+                <div className="line-clamp-2 text-[13px] leading-relaxed" title={log.detail ?? ''}>
+                  {log.detail || '-'}
+                </div>
+              </TableCell>
+              <TableCell className="text-right text-[13px] tabular-nums text-[var(--text-secondary)]">
+                {log.ip || '-'}
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </ListPageTemplate>
   );
 };
 
