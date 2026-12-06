@@ -13,6 +13,7 @@ import {
   getTopKeywordRanking,
   getWorkbenchStats,
 } from '@client/src/api/dashboard';
+import { ScreenShell, ScreenPanel } from '@client/src/components/layout/templates';
 
 const withAlpha = (hex: string, alpha: number): string => {
   const raw = hex.replace('#', '');
@@ -363,118 +364,108 @@ const RealTimeScreen: React.FC = () => {
         background: 'linear-gradient(180deg, #F7F9FC 0%, #F2F7FF 55%, #EAF2FF 100%)',
       }}
     >
-      <div className="mx-auto w-full max-w-[1440px] px-7 py-5">
-        {/* 顶部 */}
-        <div className="flex items-start justify-between">
-          <div>
-            <div className="flex items-center gap-2">
-              <Activity className="h-5 w-5" style={{ color: prefs.primary }} />
-              <h1 className="text-[20px] font-semibold text-[#0F172A]">实时态势大屏</h1>
-              <span className="inline-flex items-center gap-1 rounded-[6px] border border-[#BFDBFE] bg-[#EAF2FF] px-2 py-[3px] text-[11px] font-medium text-[#1E5FD6]">
-                <span className="relative flex h-1.5 w-1.5">
-                  <span
-                    className="absolute inline-flex h-full w-full animate-ping rounded-full opacity-70"
-                    style={{ background: prefs.primary }}
-                  />
-                  <span
-                    className="relative inline-flex h-1.5 w-1.5 rounded-full"
-                    style={{ background: prefs.primary }}
-                  />
-                </span>
-                LIVE
-              </span>
-            </div>
-            <p className="mt-1 text-[12px] text-[#5B6B85]">
-              {brandLabel} · 今日实时命中态势 · 每{' '}
-              {prefs.refreshSec >= 300 ? '5 分钟' : `${prefs.refreshSec} 秒`}自动刷新
-            </p>
-          </div>
-
-          <div className="flex items-center gap-2">
+      <ScreenShell
+        title="实时态势大屏"
+        titleIcon={<Activity className="h-5 w-5" style={{ color: prefs.primary }} />}
+        titleBadge={
+          <span className="inline-flex items-center gap-1 rounded-[6px] border border-[#BFDBFE] bg-[#EAF2FF] px-2 py-[3px] text-[11px] font-medium text-[#1E5FD6]">
+            <span className="relative flex h-1.5 w-1.5">
+              <span
+                className="absolute inline-flex h-full w-full animate-ping rounded-full opacity-70"
+                style={{ background: prefs.primary }}
+              />
+              <span
+                className="relative inline-flex h-1.5 w-1.5 rounded-full"
+                style={{ background: prefs.primary }}
+              />
+            </span>
+            LIVE
+          </span>
+        }
+        subtitle={`${brandLabel} · 今日实时命中态势 · 每 ${
+          prefs.refreshSec >= 300 ? '5 分钟' : `${prefs.refreshSec} 秒`
+        }自动刷新`}
+        actions={
+          <>
             <div className="text-right">
-              <div className="text-[20px] font-semibold tabular-nums text-[#0F172A]">
+              <div className="text-[20px] font-semibold tabular-nums text-[var(--text-primary)]">
                 {now.toLocaleTimeString('zh-CN', { hour12: false })}
               </div>
-              <div className="text-[11px] text-[#94A3B8]">
+              <div className="text-[11px] text-[var(--text-weak)]">
                 {now.toLocaleDateString('zh-CN')} · 更新于 {lastUpdated}
               </div>
             </div>
             <button
               onClick={() => refetch()}
-              className="flex h-8 w-8 items-center justify-center rounded-[8px] border border-[#E6EAF2] bg-white text-[#5B6B85] transition hover:border-[#BFDBFE] hover:text-[#2E7DFF]"
+              className="flex h-8 w-8 items-center justify-center rounded-[8px] border border-[color:var(--border)] bg-white text-[var(--text-secondary)] transition hover:border-[#BFDBFE] hover:text-[var(--primary)]"
               title="立即刷新"
             >
               <RefreshCw className={`h-4 w-4 ${isFetching ? 'animate-spin' : ''}`} />
             </button>
             <button
               onClick={() => setPolling((v) => !v)}
-              className="flex h-8 items-center gap-1 rounded-[8px] border border-[#E6EAF2] bg-white px-2.5 text-[12px] text-[#5B6B85] transition hover:border-[#BFDBFE] hover:text-[#2E7DFF]"
+              className="flex h-8 items-center gap-1 rounded-[8px] border border-[color:var(--border)] bg-white px-2.5 text-[12px] text-[var(--text-secondary)] transition hover:border-[#BFDBFE] hover:text-[var(--primary)]"
             >
               {polling ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
               {polling ? '暂停' : '继续'}
             </button>
             <button
               onClick={toggleFullscreen}
-              className="flex h-8 w-8 items-center justify-center rounded-[8px] border border-[#E6EAF2] bg-white text-[#5B6B85] transition hover:border-[#BFDBFE] hover:text-[#2E7DFF]"
+              className="flex h-8 w-8 items-center justify-center rounded-[8px] border border-[color:var(--border)] bg-white text-[var(--text-secondary)] transition hover:border-[#BFDBFE] hover:text-[var(--primary)]"
               title="全屏"
             >
               {fullscreen ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
             </button>
-          </div>
-        </div>
-
-        {/* KPI */}
-        <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <GlassCard
-            label="今日命中率"
-            value={stats ? `${(stats.aiHitRate ?? 0).toFixed(1)}` : '—'}
-            unit="%"
-            hint={
-              alertPrefs.enabled && stats && (stats.aiHitRate ?? 0) < alertPrefs.hitRateThreshold
-                ? `低于告警阈值 ${alertPrefs.hitRateThreshold}% · 样本 ${stats.aiSampleCount ?? 0} 条`
-                : `样本 ${stats?.aiSampleCount ?? 0} 条`
-            }
-            accent={prefs.primary}
-            valueColor={
-              alertPrefs.enabled && stats && (stats.aiHitRate ?? 0) < alertPrefs.hitRateThreshold
-                ? '#EF4444'
-                : undefined
-            }
-          />
-          <GlassCard
-            label="AI 提及次数"
-            value={(stats?.aiMentionCount ?? 0).toLocaleString('en-US')}
-            unit="次"
-            hint="今日全平台累计"
-            accent={C.cyan}
-          />
-          <GlassCard
-            label="今日生成内容"
-            value={(stats?.articleCount ?? 0).toLocaleString('en-US')}
-            unit="篇"
-            hint={`已发布 ${stats?.publicationCount ?? 0} 篇`}
-            accent="#7A9BFF"
-          />
-          <GlassCard
-            label="媒体投放"
-            value={(stats?.mediaOrderCount ?? 0).toLocaleString('en-US')}
-            unit="单"
-            hint={`收入 ¥${((stats?.mediaRevenueCents ?? 0) / 100).toLocaleString('en-US')}`}
-            accent="#5FD3E8"
-          />
-        </div>
-
-        {/* 主体 */}
-        <div className="mt-3 grid grid-cols-12 gap-3">
-          {/* 左：平台命中 */}
-          <div className="col-span-12 rounded-[12px] border border-[#E6EAF2] bg-white/78 p-4 backdrop-blur-sm lg:col-span-3">
-            <div className="flex items-center justify-between">
-              <span className="text-[14px] font-semibold text-[#0F172A]">平台命中分布</span>
-              <span className="text-[11px] text-[#94A3B8]">今日</span>
-            </div>
-            <div className="mt-2 divide-y divide-[#EEF2F7]">
+          </>
+        }
+        kpis={
+          <>
+            <GlassCard
+              label="今日命中率"
+              value={stats ? `${(stats.aiHitRate ?? 0).toFixed(1)}` : '—'}
+              unit="%"
+              hint={
+                alertPrefs.enabled && stats && (stats.aiHitRate ?? 0) < alertPrefs.hitRateThreshold
+                  ? `低于告警阈值 ${alertPrefs.hitRateThreshold}% · 样本 ${stats.aiSampleCount ?? 0} 条`
+                  : `样本 ${stats?.aiSampleCount ?? 0} 条`
+              }
+              accent={prefs.primary}
+              valueColor={
+                alertPrefs.enabled && stats && (stats.aiHitRate ?? 0) < alertPrefs.hitRateThreshold
+                  ? '#EF4444'
+                  : undefined
+              }
+            />
+            <GlassCard
+              label="AI 提及次数"
+              value={(stats?.aiMentionCount ?? 0).toLocaleString('en-US')}
+              unit="次"
+              hint="今日全平台累计"
+              accent={C.cyan}
+            />
+            <GlassCard
+              label="今日生成内容"
+              value={(stats?.articleCount ?? 0).toLocaleString('en-US')}
+              unit="篇"
+              hint={`已发布 ${stats?.publicationCount ?? 0} 篇`}
+              accent="#7A9BFF"
+            />
+            <GlassCard
+              label="媒体投放"
+              value={(stats?.mediaOrderCount ?? 0).toLocaleString('en-US')}
+              unit="单"
+              hint={`收入 ¥${((stats?.mediaRevenueCents ?? 0) / 100).toLocaleString('en-US')}`}
+              accent="#5FD3E8"
+            />
+          </>
+        }
+        left={
+          <ScreenPanel title="平台命中分布" extra="今日" className="h-full">
+            <div className="divide-y divide-[color:var(--divider)]">
               {platformDist.length === 0 && (
-                <div className="py-10 text-center text-[12px] text-[#94A3B8]">今日暂无检测数据</div>
+                <div className="py-10 text-center text-[12px] text-[var(--text-weak)]">
+                  今日暂无检测数据
+                </div>
               )}
               {platformDist.slice(0, 6).map((p) => (
                 <BarRow
@@ -487,38 +478,15 @@ const RealTimeScreen: React.FC = () => {
                 />
               ))}
             </div>
-          </div>
-
-          {/* 中：飞线 */}
-          <div className="relative col-span-12 overflow-hidden rounded-[12px] border border-[#E6EAF2] bg-white/78 p-4 backdrop-blur-sm lg:col-span-6">
-            <div
-              className="pointer-events-none absolute inset-0"
-              style={{
-                background:
-                  'radial-gradient(60% 60% at 50% 50%, rgba(0,194,255,0.10) 0%, rgba(46,125,255,0.05) 42%, rgba(255,255,255,0) 72%)',
-              }}
-            />
-            <div className="relative flex items-center justify-between">
-              <span className="text-[14px] font-semibold text-[#0F172A]">AI 平台辐射态势</span>
-              <span className="text-[11px] text-[#94A3B8]">中心为品牌，射线为平台命中</span>
-            </div>
-            <ReactECharts
-              option={flyOption}
-              style={{ height: prefs.compact ? 260 : 360, width: '100%' }}
-              opts={{ renderer: 'canvas' }}
-              notMerge
-            />
-          </div>
-
-          {/* 右：实时命中流 / 热词 */}
-          <div className="col-span-12 rounded-[12px] border border-[#E6EAF2] bg-white/78 p-4 backdrop-blur-sm lg:col-span-3">
-            <div className="flex items-center justify-between">
-              <span className="text-[14px] font-semibold text-[#0F172A]">热门命中关键词</span>
-              <span className="text-[11px] text-[#94A3B8]">Top {topKeywords.length}</span>
-            </div>
-            <div className="mt-2 space-y-1.5">
+          </ScreenPanel>
+        }
+        right={
+          <ScreenPanel title="热门命中关键词" extra={`Top ${topKeywords.length}`} className="h-full">
+            <div className="space-y-1.5">
               {topKeywords.length === 0 && (
-                <div className="py-10 text-center text-[12px] text-[#94A3B8]">暂无命中记录</div>
+                <div className="py-10 text-center text-[12px] text-[var(--text-weak)]">
+                  暂无命中记录
+                </div>
               )}
               {topKeywords.map((k, i) => (
                 <div
@@ -527,40 +495,59 @@ const RealTimeScreen: React.FC = () => {
                 >
                   <span
                     className={`flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-[6px] text-[11px] font-semibold ${
-                      i < 3 ? 'bg-[#EAF2FF] text-[#1E5FD6]' : 'bg-[#F8FAFC] text-[#94A3B8]'
+                      i < 3
+                        ? 'bg-[#EAF2FF] text-[#1E5FD6]'
+                        : 'bg-[var(--background)] text-[var(--text-weak)]'
                     }`}
                   >
                     {i + 1}
                   </span>
-                  <span className="flex-1 truncate text-[12px] text-[#0F172A]" title={k.keyword}>
+                  <span
+                    className="flex-1 truncate text-[12px] text-[var(--text-primary)]"
+                    title={k.keyword}
+                  >
                     {k.keyword}
                   </span>
-                  <span className="flex-shrink-0 text-[11px] text-[#94A3B8]">
+                  <span className="flex-shrink-0 text-[11px] text-[var(--text-weak)]">
                     {k.platformLabel || k.platform}
                   </span>
                 </div>
               ))}
             </div>
+          </ScreenPanel>
+        }
+        bottom={
+          <ScreenPanel title="命中率趋势" extra="近 6 个月">
+            <ReactECharts
+              option={trendOption}
+              style={{ height: prefs.compact ? 120 : 150, width: '100%' }}
+              notMerge
+            />
+          </ScreenPanel>
+        }
+        footer={
+          <>
+            数据来源：geo_keyword_results / geo_keyword_tasks / geo_media_orders · 大屏仅展示聚合结果
+          </>
+        }
+      >
+        <ScreenPanel title="AI 平台辐射态势" extra="中心为品牌，射线为平台命中" className="h-full">
+          <div
+            className="relative h-full overflow-hidden rounded-[10px]"
+            style={{
+              background:
+                'radial-gradient(60% 60% at 50% 50%, rgba(0,194,255,0.10) 0%, rgba(46,125,255,0.05) 42%, rgba(255,255,255,0) 72%)',
+            }}
+          >
+            <ReactECharts
+              option={flyOption}
+              style={{ height: prefs.compact ? 300 : 380, width: '100%' }}
+              opts={{ renderer: 'canvas' }}
+              notMerge
+            />
           </div>
-        </div>
-
-        {/* 趋势 */}
-        <div className="mt-3 rounded-[12px] border border-[#E6EAF2] bg-white/78 p-4 backdrop-blur-sm">
-          <div className="flex items-center justify-between">
-            <span className="text-[14px] font-semibold text-[#0F172A]">命中率趋势</span>
-            <span className="text-[11px] text-[#94A3B8]">近 6 个月</span>
-          </div>
-          <ReactECharts
-            option={trendOption}
-            style={{ height: prefs.compact ? 140 : 180, width: '100%' }}
-            notMerge
-          />
-        </div>
-
-        <div className="mt-3 text-right text-[11px] text-[#94A3B8]">
-          数据来源：geo_keyword_results / geo_keyword_tasks / geo_media_orders · 大屏仅展示聚合结果
-        </div>
-      </div>
+        </ScreenPanel>
+      </ScreenShell>
     </div>
   );
 };

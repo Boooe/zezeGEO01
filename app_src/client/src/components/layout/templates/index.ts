@@ -4,5 +4,14 @@ export { uiSpec, cardShellClass, tableCellClass, tableHeadClass } from '../uiSpe
 
 export { ListPageTemplate, type ListPageTemplateProps } from './ListPageTemplate';
 export { ConfigPageTemplate, type ConfigPageTemplateProps } from './ConfigPageTemplate';
-export { DashboardPageTemplate, type DashboardPageTemplateProps } from './DashboardPageTemplate';
-export { ScreenShell, type ScreenShellProps } from './ScreenShell';
+export {
+  DashboardPageTemplate,
+  type DashboardPageTemplateProps,
+  type DashboardKpiColumns,
+} from './DashboardPageTemplate';
+export {
+  ScreenShell,
+  ScreenPanel,
+  type ScreenShellProps,
+  type ScreenPanelProps,
+} from './ScreenShell';

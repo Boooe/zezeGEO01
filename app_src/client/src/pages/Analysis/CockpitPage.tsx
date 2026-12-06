@@ -4,12 +4,12 @@ import { Link } from 'react-router-dom';
 import ReactECharts from 'echarts-for-react';
 import type { EChartsOption } from 'echarts';
 import { AlertTriangle, ArrowUpRight, Clock3 } from 'lucide-react';
-import { PageHeader } from '@client/src/components/layout/PageHeader';
 import { SectionCard } from '@client/src/components/layout/SectionCard';
 import { StatCard } from '@client/src/components/layout/StatCard';
 import { DataTable } from '@client/src/components/layout/DataTable';
 import type { DataTableColumn } from '@client/src/components/layout/DataTable';
 import { Pill } from '@client/src/components/layout/Pill';
+import { DashboardPageTemplate } from '@client/src/components/layout/templates';
 import { useBrand } from '@client/src/hooks/useBrandContext';
 import {
   getDashboardStats,
@@ -48,6 +48,8 @@ const STATUS_MAP: Record<ActiveCustomerRow['status'], { text: string; variant: '
   expiring: { text: '即将到期', variant: 'warning' },
   expired: { text: '已到期', variant: 'danger' },
 };
+
+const CHART_HEIGHT = 240;
 
 const CockpitPage: React.FC = () => {
   const { selectedBrandId, selectedBrand } = useBrand();
@@ -192,14 +194,16 @@ const CockpitPage: React.FC = () => {
       title: '客户',
       width: '24%',
       render: (row: ActiveCustomerRow) => (
-        <span className="font-medium text-[#0F172A]">{row.brandName}</span>
+        <span className="font-medium text-[var(--text-primary)]">{row.brandName}</span>
       ),
     },
     {
       key: 'packageType',
       title: '套餐',
       width: '14%',
-      render: (row: ActiveCustomerRow) => <span className="text-[#5B6B85]">{row.packageType || '—'}</span>,
+      render: (row: ActiveCustomerRow) => (
+        <span className="text-[var(--text-secondary)]">{row.packageType || '—'}</span>
+      ),
     },
     {
       key: 'monthPublications',
@@ -221,10 +225,13 @@ const CockpitPage: React.FC = () => {
       width: '16%',
       align: 'right',
       render: (row: ActiveCustomerRow) => {
-        if (row.kpiHitRate === null) return <span className="text-[#94A3B8]">—</span>;
+        if (row.kpiHitRate === null) return <span className="text-[var(--text-weak)]">—</span>;
         const ok = row.kpiTarget === null || row.kpiHitRate >= row.kpiTarget;
         return (
-          <span className="tabular-nums" style={{ color: ok ? '#10B981' : '#EF4444' }}>
+          <span
+            className="tabular-nums"
+            style={{ color: ok ? 'var(--success)' : 'var(--danger)' }}
+          >
             {row.kpiHitRate.toFixed(1)}%
           </span>
         );
@@ -247,7 +254,7 @@ const CockpitPage: React.FC = () => {
       render: () => (
         <Link
           to="/client/project"
-          className="inline-flex items-center gap-0.5 text-[12px] text-[#2E7DFF] hover:text-[#1E5FD6]"
+          className="inline-flex items-center gap-0.5 text-[12px] text-[var(--primary)] hover:text-[var(--color-primary-deep)]"
         >
           查看
           <ArrowUpRight className="h-3 w-3" />
@@ -260,31 +267,29 @@ const CockpitPage: React.FC = () => {
   const rangeText = RANGE_OPTIONS.find((r) => r.value === range)?.label ?? '';
 
   return (
-    <div className="min-h-screen bg-[#F7F9FC]">
-      <div className="mx-auto w-full max-w-[1440px] px-7 pb-8 pt-1">
-        <PageHeader
-          title="经营驾驶舱"
-          subtitle={`${selectedBrand?.name || '全部品牌'} · ${rangeText} · 客户健康、命中表现与风险一览`}
-          actions={
-            <div className="inline-flex items-center gap-1 rounded-[8px] border border-[#E6EAF2] bg-white p-1">
-              {RANGE_OPTIONS.map((opt) => (
-                <button
-                  key={opt.value}
-                  onClick={() => setRange(opt.value)}
-                  className={`h-7 rounded-[6px] px-2.5 text-[12px] transition ${
-                    range === opt.value
-                      ? 'bg-[#EAF2FF] font-medium text-[#1E5FD6]'
-                      : 'text-[#5B6B85] hover:bg-[#F8FAFC]'
-                  }`}
-                >
-                  {opt.label}
-                </button>
-              ))}
-            </div>
-          }
-        />
-
-        <div className="grid grid-cols-2 gap-4 lg:grid-cols-6">
+    <DashboardPageTemplate
+      title="经营驾驶舱"
+      subtitle={`${selectedBrand?.name || '全部品牌'} · ${rangeText} · 客户健康、命中表现与风险一览`}
+      actions={
+        <div className="inline-flex items-center gap-1 rounded-[8px] border border-[color:var(--border)] bg-white p-1">
+          {RANGE_OPTIONS.map((opt) => (
+            <button
+              key={opt.value}
+              onClick={() => setRange(opt.value)}
+              className={`h-7 rounded-[6px] px-2.5 text-[12px] transition ${
+                range === opt.value
+                  ? 'bg-[var(--primary-light)] font-medium text-[var(--color-primary-deep)]'
+                  : 'text-[var(--text-secondary)] hover:bg-[var(--background)]'
+              }`}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
+      }
+      kpiColumns={6}
+      kpis={
+        <>
           <StatCard
             label="活跃客户"
             value={dashboard?.activeCustomers ?? 0}
@@ -322,88 +327,95 @@ const CockpitPage: React.FC = () => {
             trend={`逾期任务 ${dashboard?.overdueCount ?? 0} 项`}
             trendUp={false}
           />
-        </div>
+        </>
+      }
+      chartRatio="1:1"
+      chartHeight={CHART_HEIGHT}
+      primaryChartTitle="命中率趋势"
+      primaryChartSubtitle="近 6 个月"
+      primaryChart={
+        <ReactECharts option={trendOption} style={{ height: '100%', width: '100%' }} notMerge />
+      }
+      secondaryChartTitle="平台命中分布"
+      secondaryChartSubtitle={rangeText}
+      secondaryChart={
+        platformDist.length === 0 ? (
+          <div className="flex h-full items-center justify-center text-[12px] text-[var(--text-weak)]">
+            所选区间暂无检测数据
+          </div>
+        ) : (
+          <ReactECharts option={platformOption} style={{ height: '100%', width: '100%' }} notMerge />
+        )
+      }
+    >
+      <SectionCard
+        title="客户健康度"
+        count={customerRows.length}
+        subtitle="发布量、KPI 达成与合同状态"
+      >
+        <DataTable
+          columns={customerColumns}
+          data={customerRows}
+          rowKey="brandId"
+          emptyText="暂无客户数据"
+        />
+      </SectionCard>
 
-        <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
-          <SectionCard title="命中率趋势" subtitle="近 6 个月">
-            <ReactECharts option={trendOption} style={{ height: 240, width: '100%' }} notMerge />
-          </SectionCard>
-          <SectionCard title="平台命中分布" subtitle={rangeText}>
-            {platformDist.length === 0 ? (
-              <div className="flex h-[240px] items-center justify-center text-[12px] text-[#94A3B8]">
-                所选区间暂无检测数据
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <SectionCard
+          title="临期客户"
+          count={risks?.expiringCustomers.length ?? 0}
+          subtitle="30 天内到期，需提前续约"
+        >
+          <div className="divide-y divide-[color:var(--divider)]">
+            {(risks?.expiringCustomers ?? []).length === 0 && (
+              <div className="py-8 text-center text-[12px] text-[var(--text-weak)]">
+                暂无临期客户
               </div>
-            ) : (
-              <ReactECharts option={platformOption} style={{ height: 240, width: '100%' }} notMerge />
             )}
-          </SectionCard>
-        </div>
-
-        <div className="mt-4">
-          <SectionCard
-            title="客户健康度"
-            count={customerRows.length}
-            subtitle="发布量、KPI 达成与合同状态"
-          >
-            <DataTable
-              columns={customerColumns}
-              data={customerRows}
-              rowKey="brandId"
-              emptyText="暂无客户数据"
-            />
-          </SectionCard>
-        </div>
-
-        <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
-          <SectionCard
-            title="临期客户"
-            count={risks?.expiringCustomers.length ?? 0}
-            subtitle="30 天内到期，需提前续约"
-          >
-            <div className="divide-y divide-[#EEF2F7]">
-              {(risks?.expiringCustomers ?? []).length === 0 && (
-                <div className="py-8 text-center text-[12px] text-[#94A3B8]">暂无临期客户</div>
-              )}
-              {(risks?.expiringCustomers ?? []).map((c) => (
-                <div key={c.id} className="flex items-center justify-between py-2.5">
-                  <div className="flex items-center gap-2">
-                    <Clock3 className="h-3.5 w-3.5 text-[#F59E0B]" />
-                    <span className="text-[13px] text-[#0F172A]">{c.name}</span>
-                  </div>
-                  <Pill variant={c.daysLeft <= 7 ? 'danger' : 'warning'}>{c.daysLeft} 天后到期</Pill>
+            {(risks?.expiringCustomers ?? []).map((c) => (
+              <div key={c.id} className="flex items-center justify-between py-2.5">
+                <div className="flex items-center gap-2">
+                  <Clock3 className="h-3.5 w-3.5 text-[var(--warning)]" />
+                  <span className="text-[13px] text-[var(--text-primary)]">{c.name}</span>
                 </div>
-              ))}
-            </div>
-          </SectionCard>
+                <Pill variant={c.daysLeft <= 7 ? 'danger' : 'warning'}>{c.daysLeft} 天后到期</Pill>
+              </div>
+            ))}
+          </div>
+        </SectionCard>
 
-          <SectionCard
-            title="未命中核心词"
-            count={risks?.missedKeywords.length ?? 0}
-            subtitle="优先补内容或调整投放"
-          >
-            <div className="divide-y divide-[#EEF2F7]">
-              {(risks?.missedKeywords ?? []).length === 0 && (
-                <div className="py-8 text-center text-[12px] text-[#94A3B8]">核心词全部命中</div>
-              )}
-              {(risks?.missedKeywords ?? []).map((k) => (
-                <div key={k.id} className="flex items-center justify-between py-2.5">
-                  <div className="flex items-center gap-2">
-                    <AlertTriangle className="h-3.5 w-3.5 text-[#EF4444]" />
-                    <span className="text-[13px] text-[#0F172A]">{k.keyword}</span>
-                  </div>
-                  <span className="text-[11px] text-[#94A3B8]">{platformLabel(k.platform)}</span>
+        <SectionCard
+          title="未命中核心词"
+          count={risks?.missedKeywords.length ?? 0}
+          subtitle="优先补内容或调整投放"
+        >
+          <div className="divide-y divide-[color:var(--divider)]">
+            {(risks?.missedKeywords ?? []).length === 0 && (
+              <div className="py-8 text-center text-[12px] text-[var(--text-weak)]">
+                核心词全部命中
+              </div>
+            )}
+            {(risks?.missedKeywords ?? []).map((k) => (
+              <div key={k.id} className="flex items-center justify-between py-2.5">
+                <div className="flex items-center gap-2">
+                  <AlertTriangle className="h-3.5 w-3.5 text-[var(--danger)]" />
+                  <span className="text-[13px] text-[var(--text-primary)]">{k.keyword}</span>
                 </div>
-              ))}
-            </div>
-          </SectionCard>
-        </div>
-
-        <div className="mt-4 text-right text-[11px] text-[#94A3B8]">
-          数据来源：geo_brands / geo_keywords / geo_keyword_results / geo_publications / geo_media_orders · 截至{' '}
-          {new Date().toLocaleString('zh-CN')}
-        </div>
+                <span className="text-[11px] text-[var(--text-weak)]">
+                  {platformLabel(k.platform)}
+                </span>
+              </div>
+            ))}
+          </div>
+        </SectionCard>
       </div>
-    </div>
+
+      <div className="text-right text-[11px] text-[var(--text-weak)]">
+        数据来源：geo_brands / geo_keywords / geo_keyword_results / geo_publications /
+        geo_media_orders · 截至 {new Date().toLocaleString('zh-CN')}
+      </div>
+    </DashboardPageTemplate>
   );
 };
 
